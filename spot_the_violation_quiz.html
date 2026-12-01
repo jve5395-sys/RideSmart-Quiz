@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RideSmart PSU - Spot the Violation Quiz</title>
+    <style>
+        :root {
+            --psu-blue: #001E44;
+            --psu-light-blue: #009CDE;
+            --white: #FFFFFF;
+            --gray-light: #F2F2F4;
+            --gray-dark: #495965;
+            --success: #2D7A4A;
+            --danger: #B22222;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--gray-light);
+            color: var(--psu-blue);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        header {
+            background-color: var(--psu-blue);
+            color: var(--white);
+            width: 100%;
+            padding: 20px 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+        header p {
+            margin: 5px 0 0 0;
+            font-size: 1rem;
+            color: var(--psu-light-blue);
+        }
+        .quiz-container {
+            background-color: var(--white);
+            max-width: 600px;
+            width: 90%;
+            margin: 30px auto;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 30px;
+            text-align: center;
+        }
+        .progress {
+            font-size: 0.9rem;
+            color: var(--gray-dark);
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .scenario-text {
+            font-size: 1.3rem;
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .btn-legal {
+            background-color: var(--success);
+            color: white;
+        }
+        .btn-violation {
+            background-color: var(--danger);
+            color: white;
+        }
+        .btn-next {
+            background-color: var(--psu-blue);
+            color: white;
+            display: none;
+            margin: 0 auto;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .feedback {
+            display: none;
+            text-align: left;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .feedback h3 {
+            margin-top: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .feedback p {
+            margin: 8px 0;
+            line-height: 1.4;
+        }
+        .feedback-correct {
+            background-color: #E8F5E9;
+            border-left: 5px solid var(--success);
+        }
+        .feedback-incorrect {
+            background-color: #FFEBEE;
+            border-left: 5px solid var(--danger);
+        }
+        .fine-badge {
+            display: inline-block;
+            background-color: var(--danger);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .beep-link {
+            display: block;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: var(--psu-light-blue);
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .beep-link:hover {
+            text-decoration: underline;
+        }
+        .score-screen {
+            display: none;
+        }
+        .score-screen h2 {
+            font-size: 2rem;
+            color: var(--psu-blue);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>RideSmart PSU</h1>
+    <p>Spot the Violation - Scenario Quiz</p>
+</header>
+
+<div class="quiz-container">
+    <div id="quiz-screen">
+        <div class="progress" id="progress-text">Scenario 1 of 12</div>
+        <div class="scenario-text" id="scenario-text">Loading scenario...</div>
+        
+        <div class="btn-group" id="answer-buttons">
+            <button class="btn-legal" onclick="checkAnswer('Legal')">Legal</button>
+            <button class="btn-violation" onclick="checkAnswer('Violation')">Violation</button>
+        </div>
+
+        <div id="feedback-box" class="feedback">
+            <h3 id="feedback-title"></h3>
+            <p><strong>Rule (Policy PS03):</strong> <span id="feedback-rule"></span></p>
+            <p id="feedback-fine-container" style="display:none;"><strong>Penalty:</strong> <span class="fine-badge" id="feedback-fine"></span></p>
+            <p><strong>Tip:</strong> <span id="feedback-tip"></span></p>
+            <a href="https://transportation.psu.edu/rules-safety-and-resources" target="_blank" class="beep-link">First-time offender? Learn about waiving fines via the BEEP course ➔</a>
+        </div>
+
+        <button class="btn-next" id="next-btn" onclick="nextQuestion()">Next Scenario</button>
+    </div>
+
+    <div id="score-screen" class="score-screen"></div>
+</div>
+
+<script>
+    const scenarios = [
+        {
+            text: "You are riding your e-bike to class while listening to music with both earbuds in.",
+            correctAnswer: "Violation",
+            rule: "No headphones or earbuds are allowed while riding (except one earbud for navigation).",
+            fine: "$25",
+            tip: "Keep at least one ear open so you can hear traffic, pedestrians, and emergency vehicles."
+        },
+        {
+            text: "It's 9:00 p.m. and you are riding home. You have a red rear reflector, but no front light.",
+            correctAnswer: "Violation",
+            rule: "A white front light visible from 500 ft is required when riding at night.",
+            fine: "$25",
+            tip: "Always keep your bike lights charged and attached to your bike."
+        },
+        {
+            text: "You are running late for a lab and lock your e-bike to the handrail right outside the building entrance.",
+            correctAnswer: "Violation",
+            rule: "Park only at designated bike racks. Never park on handrails, ramps, sidewalks, or entrances.",
+            fine: "$75",
+            tip: "Handrails are critical for accessibility. Blocking them creates a major hazard."
+        },
+        {
+            text: "You reach central campus (near the HUB) and decide to dismount and walk your e-bike across the crowded sidewalk.",
+            correctAnswer: "Legal",
+            rule: "Riders must dismount and walk on sidewalks along university-owned roads inside central campus.",
+            fine: null,
+            tip: "Great job! Walking your bike in dense pedestrian zones prevents accidents."
+        },
+        {
+            text: "You bought a high-performance e-bike with a motor rated at 1,000 Watts.",
+            correctAnswer: "Violation",
+            rule: "To be treated as a bicycle, an e-bike's motor must be rated 750 W or less.",
+            fine: null,
+            tip: "Overpowered e-bikes are classified as motor vehicles and are not allowed on campus paths."
+        },
+        {
+            text: "You are exploring a new part of campus and have one earbud in to listen to GPS voice directions.",
+            correctAnswer: "Legal",
+            rule: "One earbud is permitted specifically for navigation purposes.",
+            fine: null,
+            tip: "Keep the volume reasonable so your other ear can still monitor your surroundings."
+        },
+        {
+            text: "You are riding on a campus road and roll through a stop sign without stopping because no cars are coming.",
+            correctAnswer: "Violation",
+            rule: "Bicycles and e-bikes must follow all standard traffic laws, including stopping at stop signs.",
+            fine: "$50",
+            tip: "Bikes are vehicles. Riding predictably and following signs keeps everyone safe."
+        },
+        {
+            text: "You park your brand new e-bike at a bike rack, but you haven't registered it with Transportation Services yet.",
+            correctAnswer: "Violation",
+            rule: "All bikes must be registered and permitted (registration is free and valid for two years).",
+            fine: "$10",
+            tip: "Registration is free and is the best way to get your bike back if it is ever stolen!"
+        },
+        {
+            text: "You are riding on a shared-use path and slow down to yield the right-of-way to a group of pedestrians.",
+            correctAnswer: "Legal",
+            rule: "Riders must use campus roads and shared use paths, and must always yield to pedestrians.",
+            fine: null,
+            tip: "Perfect! A friendly 'on your left' or a bell ring is also a great way to pass safely."
+        },
+        {
+            text: "You pop a wheelie on your e-bike to show off to your friends outside the dining hall.",
+            correctAnswer: "Violation",
+            rule: "Acrobatics and stunt riding are not allowed on campus.",
+            fine: null,
+            tip: "Keep both wheels on the ground. Shared spaces aren't the place for tricks."
+        },
+        {
+            text: "You are riding a heavy-duty cargo e-bike that weighs 110 lbs.",
+            correctAnswer: "Violation",
+            rule: "An e-bike must weigh under 100 lbs to be legally treated as a bicycle under PS03.",
+            fine: null,
+            tip: "Heavier bikes carry more momentum and pose a much greater risk to pedestrians in a crash."
+        },
+        {
+            text: "You are riding an electric two-wheeler that relies entirely on a throttle and does not have any pedals.",
+            correctAnswer: "Violation",
+            rule: "To be treated as a legal e-bike under PS03, the device must have operable pedals.",
+            fine: null,
+            tip: "Devices without pedals are classified differently and are not permitted under the standard bicycle rules."
+        }
+    ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+
+    const progressText = document.getElementById('progress-text');
+    const scenarioText = document.getElementById('scenario-text');
+    const answerButtons = document.getElementById('answer-buttons');
+    const feedbackBox = document.getElementById('feedback-box');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackRule = document.getElementById('feedback-rule');
+    const feedbackFineContainer = document.getElementById('feedback-fine-container');
+    const feedbackFine = document.getElementById('feedback-fine');
+    const feedbackTip = document.getElementById('feedback-tip');
+    const nextBtn = document.getElementById('next-btn');
+    const quizScreen = document.getElementById('quiz-screen');
+    const scoreScreen = document.getElementById('score-screen');
+    function loadQuestion() {
+        const q = scenarios[currentQuestionIndex];
+        progressText.innerText = `Scenario ${currentQuestionIndex + 1} of ${scenarios.length}`;
+        scenarioText.innerText = q.text;
+        
+        // Reset UI
+        feedbackBox.style.display = 'none';
+        nextBtn.style.display = 'none';
+        
+        const btns = answerButtons.querySelectorAll('button');
+        btns.forEach(btn => {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+        });
+    }
+
+    function checkAnswer(userAnswer) {
+        const q = scenarios[currentQuestionIndex];
+        const isCorrect = userAnswer === q.correctAnswer;
+        
+        if (isCorrect) {
+            score++;
+            feedbackTitle.innerHTML = '✅ Correct!';
+            feedbackBox.className = 'feedback feedback-correct';
+        } else {
+            feedbackTitle.innerHTML = `❌ Incorrect. It is a ${q.correctAnswer}.`;
+            feedbackBox.className = 'feedback feedback-incorrect';
+        }
+
+        feedbackRule.innerText = q.rule;
+        feedbackTip.innerText = q.tip;
+
+        if (q.fine) {
+            feedbackFine.innerText = q.fine;
+            feedbackFineContainer.style.display = 'block';
+        } else {
+            feedbackFineContainer.style.display = 'none';
+        }
+
+        // Disable buttons
+        const btns = answerButtons.querySelectorAll('button');
+        btns.forEach(btn => {
+            btn.disabled = true;
+            if (btn.innerText !== userAnswer) {
+                btn.style.opacity = '0.3';
+            }
+        });
+
+        feedbackBox.style.display = 'block';
+        nextBtn.style.display = 'block';
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < scenarios.length) {
+            loadQuestion();
+        } else {
+            showScore();
+        }
+    }
+
+    function showScore() {
+        quizScreen.style.display = 'none';
+        scoreScreen.style.display = 'block';
+        
+        if (score <= 9) {
+            scoreScreen.innerHTML = `
+                <h2>Keep Practicing!</h2>
+                <p style="font-size: 1.2rem; margin-bottom: 20px;">You scored <strong>${score}</strong> out of <strong>${scenarios.length}</strong>.</p>
+                <p style="color: var(--gray-dark); margin-bottom: 30px;">Review the rules and try again to get at least 10/12 to pass.</p>
+                <button class="btn-next" style="display: block; margin: 0 auto;" onclick="location.reload()">Retake Quiz</button>
+            `;
+        } else {
+            scoreScreen.innerHTML = `
+                <h2>Quiz Passed!</h2>
+                <p style="font-size: 1.2rem; margin-bottom: 20px;">You scored <strong>${score}</strong> out of <strong>${scenarios.length}</strong>!</p>
+                <div style="background-color: #E8F5E9; padding: 20px; border-radius: 8px; margin-bottom: 20px; text-align: left; border-left: 5px solid var(--success);">
+                    <h3 style="margin-top: 0;">RideSmart Pledge</h3>
+                    <p>I pledge to follow Penn State Policy PS03, ride safely, and respect pedestrians on campus.</p>
+                    <input type="text" id="pledge-name" placeholder="Type your name here..." style="width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit;">
+                </div>
+                <button class="btn-next" id="submit-pledge-btn" style="display: block; margin: 0 auto;" onclick="submitPledge()">Submit Pledge</button>
+                <div id="pledge-thanks" style="display: none; margin-top: 15px;">
+                    <p style="color: var(--success); font-weight: bold;">Thank you for pledging to ride smart!</p>
+                    <a href="https://transportation.psu.edu/bike-registration" target="_blank" style="display: inline-block; margin-top: 10px; color: var(--psu-light-blue); font-weight: bold; text-decoration: none;">➔ Register Your E-Bike with Transportation Services</a>
+                </div>
+            `;
+        }
+    }
+
+    function submitPledge() {
+        const nameInput = document.getElementById('pledge-name').value;
+        if (nameInput.trim() !== '') {
+            document.getElementById('pledge-thanks').style.display = 'block';
+            document.getElementById('pledge-name').disabled = true;
+            document.getElementById('submit-pledge-btn').style.display = 'none';
+        } else {
+            alert('Please enter your name to sign the pledge.');
+        }
+    }
+
+    // Initialize
+    loadQuestion();
+</script>
+
+</body>
+</html>
